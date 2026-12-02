@@ -82,3 +82,22 @@ def test_unknown_attendee(client):
         },
     )
     assert res.status_code == 400
+
+
+def test_back_to_back_bookings_are_allowed_but_overlap_is_rejected(client):
+    booking = {
+        "room_id": 1,
+        "creator_id": 1,
+        "attendee_ids": [1],
+    }
+
+    def book(start, end):
+        return client.post(
+            "/bookings",
+            json={**booking, "start": f"2026-12-10T{start}:00", "end": f"2026-12-10T{end}:00"},
+        )
+
+    assert book("10:00", "11:00").status_code == 201
+    assert book("11:00", "12:00").status_code == 201
+    assert book("09:30", "10:00").status_code == 201
+    assert book("10:30", "11:30").status_code == 409
