@@ -84,6 +84,7 @@ Open http://localhost:5173. The dev server proxies `/api/*` to the backend on po
 | GET | `/rooms` | |
 | GET | `/rooms/{id}` | |
 | POST | `/rooms` | `{name, capacity}` |
+| POST | `/rooms/{id}/suggest` | Returns up to three available slots in IST |
 | GET | `/users` | |
 | GET | `/bookings?date=YYYY-MM-DD&room_id=` | Both filters optional |
 | POST | `/bookings` | `{room_id, creator_id, title, attendee_ids, start, end}`; returns `409` if the room is taken |
@@ -100,3 +101,13 @@ curl -s -X POST localhost:8000/bookings \
   -d '{"room_id": 3, "creator_id": 2, "title": "Pairing", "attendee_ids": [2],
        "start": "2026-12-07T12:15:00+05:30", "end": "2026-12-07T12:45:00+05:30"}'
 ```
+
+### Suggest available slots
+
+```bash
+curl -s -X POST localhost:8000/rooms/1/suggest \
+  -H 'Content-Type: application/json' \
+  -d '{"requester_id": 3, "attendee_ids": [1, 2], "duration_minutes": 45, "date": "2026-12-07"}'
+```
+
+The response contains a `slots` array ordered by start time. Invalid durations return 422, unknown rooms or requesters return 404, unknown attendees return 400, and an intern requesting the Board Room receives 403. Suggestions do not reserve a room; availability can change before booking.
