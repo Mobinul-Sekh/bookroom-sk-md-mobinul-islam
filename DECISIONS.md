@@ -27,6 +27,12 @@
 - This protects writers using this transaction protocol against each other on the same SQLite database. Direct writes or other code paths that skip the check can still double-book. The in-memory test connection does not model separate writers, so the concurrency test uses a temporary file and separate connections.
 - This guard is SQLite-specific; PostgreSQL is not protected by it. A PostgreSQL GiST exclusion constraint using `btree_gist`, room ID, and a half-open timestamp range would enforce the invariant across write paths; it needs a migration and existing overlaps must be resolved first. A room-row lock is an alternative if every writer follows the same locking protocol.
 
+## Find a slot UI
+
+- The starter app has no signed-in user, so the form lets the user choose a requester. The booking records that requester as the creator and an attendee, which keeps the booking consistent with the suggestion endpoint's availability check.
+- Editing the search clears old suggestions. A booking conflict also clears them and prompts the user to search again. A successful booking switches the schedule to the booked date and reloads it.
+
 ## AI usage
 
 - OpenAI Codex was used to inspect the code, implement the interval fix, write the regression test. Codex also implemented and tested the slot suggestion endpoint and documented its assumptions. Codex also implemented the SQLite transaction guard and its concurrency tests.
+- For Task 4, Codex helped build the React form and verify the search and booking flow. During implementation, Codex discarded its initial approach of fetching rooms separately in the finder and the existing room list, since both can share one request.

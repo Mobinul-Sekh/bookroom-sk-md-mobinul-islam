@@ -58,6 +58,8 @@ npm run dev
 
 Open http://localhost:5173. The dev server proxies `/api/*` to the backend on port 8000.
 
+Use **Find a slot** to select a room, requester, attendees, duration, and date. Choose **Book** next to an available time to create the booking and refresh the day's booking list. If the slot has been taken, select **Find slots** again for updated availability.
+
 ## Sample data
 
 `python -m app.seed` loads 6 users, 3 rooms and a few bookings. Most bookings are on **Monday 2026-12-07**, and there are some on the days around it. The frontend opens on that date.
