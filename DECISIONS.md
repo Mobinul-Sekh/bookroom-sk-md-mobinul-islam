@@ -32,7 +32,13 @@
 - The starter app has no signed-in user, so the form lets the user choose a requester. The booking records that requester as the creator and an attendee, which keeps the booking consistent with the suggestion endpoint's availability check.
 - Editing the search clears old suggestions. A booking conflict also clears them and prompts the user to search again. A successful booking switches the schedule to the booked date and reloads it.
 
+## With more time
+
+1. Normalize input timestamps to IST before storing them. Share scheduling rules between suggestions and booking creation so direct bookings also respect office hours, cleaning buffers, and participant availability.
+2. Add a PostgreSQL exclusion constraint through a migration and verify the one-success, one-conflict behavior against PostgreSQL.
+3. Move the booking overlap check into SQL so creating a booking does not load the room's full history.
+
 ## AI usage
 
-- OpenAI Codex was used to inspect the code, implement the interval fix, write the regression test. Codex also implemented and tested the slot suggestion endpoint and documented its assumptions. Codex also implemented the SQLite transaction guard and its concurrency tests.
-- For Task 4, Codex helped build the React form and verify the search and booking flow. During implementation, Codex discarded its initial approach of fetching rooms separately in the finder and the existing room list, since both can share one request.
+- OpenAI Codex helped trace the overlap bug, implement and test the fix, build the suggestion endpoint and SQLite guard, and build and verify the React booking flow. Codex also helped document the decisions.
+- Codex initially recommended a PostgreSQL exclusion constraint alongside the SQLite transaction. For this submission, we chose the SQLite guard because it covers the default local setup. The PostgreSQL constraint would require a separate schema migration and database verification.
