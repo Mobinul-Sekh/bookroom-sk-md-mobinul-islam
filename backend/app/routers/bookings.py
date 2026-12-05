@@ -1,7 +1,9 @@
 from datetime import date, datetime, time, timedelta
+import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
@@ -33,6 +35,21 @@ def list_bookings(
 
 @router.post("", response_model=BookingOut, status_code=201)
 def create_booking(payload: BookingIn, db: Session = Depends(get_db)):
+    if db.get_bind().dialect.name == "sqlite":
+        try:
+            # Lock before reading availability, so a waiting request rechecks
+            # after the previous writer commits.
+            db.execute(text("BEGIN IMMEDIATE"))
+        except OperationalError as exc:
+            db.rollback()
+            code = getattr(exc.orig, "sqlite_errorcode", None)
+            if code is not None and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise HTTPException(
+                    status_code=503, detail="Database is busy; please retry",
+                    headers={"Retry-After": "1"},
+                ) from exc
+            raise
+
     room = db.get(Room, payload.room_id)
     if room is None:
         raise HTTPException(status_code=404, detail="Room not found")

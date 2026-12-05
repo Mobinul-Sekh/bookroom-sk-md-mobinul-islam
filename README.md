@@ -102,6 +102,8 @@ curl -s -X POST localhost:8000/bookings \
        "start": "2026-12-07T12:15:00+05:30", "end": "2026-12-07T12:45:00+05:30"}'
 ```
 
+SQLite booking writes acquire a database-wide write lock before checking availability. Concurrent overlapping requests return 201 and 409; if the SQLite lock times out, the API returns 503 with `Retry-After`. PostgreSQL booking writes do not yet have a concurrency guard; see `DECISIONS.md`.
+
 ### Suggest available slots
 
 ```bash

@@ -4,7 +4,7 @@
 
 ## Other problems noticed
 
-- **High:** The conflict check and insert are separate operations, so concurrent requests can both pass the check and double-book a room. A database-level constraint or appropriately scoped transaction/lock is needed.
+- **High:** PostgreSQL booking writes still have a race between the conflict check and insert. Add a PostgreSQL exclusion constraint before using that backend for concurrent bookings.
 - **High:** Datetime validation strips timezone offsets without converting to IST. For example, `10:00+00:00` is stored as 10:00 rather than 15:30 IST, potentially causing incorrect bookings and conflicts. Seconds are also silently discarded.
 - **High:** Booking creation does not enforce office hours, weekdays, 15-minute duration increments or the 15–240 minute duration limits specified in the office rules.
 - **Medium:** Booking creation does not check attendee conflicts across rooms or room capacity, allowing users to be double-booked or rooms to be overfilled.
@@ -18,8 +18,15 @@
 - The Board Room restriction applies to the requester, not to an intern attending someone else's meeting. A restricted requester receives 403.
 - A long meeting's room buffer blocks the next booking, and a suggested long meeting's buffer must fit before the next booking. Buffers apply only to rooms, not participants. A meeting may end at 18:30 even when its buffer extends beyond office hours.
 - Weekends return an empty slot list; lunch and room/participant conflicts use half-open intervals. Existing naive database times are interpreted as IST, and suggestions include the IST offset.
-- Suggestions are snapshots, not reservations. The existing booking endpoint does not enforce all suggestion rules, and its concurrent booking race remains for Task 3. Room capacity is not used to filter suggestions because it is not a specified validity rule.
+- Suggestions are snapshots, not reservations. The existing booking endpoint does not enforce all suggestion rules, and PostgreSQL booking writes remain vulnerable to concurrent conflicts. Room capacity is not used to filter suggestions because it is not a specified validity rule.
+
+## Concurrent bookings
+
+- SQLite booking creation begins with `BEGIN IMMEDIATE`, before reading room availability. The write lock makes other booking requests wait and recheck after the first transaction commits; overlapping requests then receive 409. Half-open intervals still permit adjacent bookings.
+- SQLite permits one writer at a time across the database, so unrelated writes also wait. If the lock cannot be acquired before SQLite's busy timeout, the API returns 503 with `Retry-After`; a timeout does not establish that the room is booked. Failed requests release their transaction when the session closes.
+- This protects writers using this transaction protocol against each other on the same SQLite database. Direct writes or other code paths that skip the check can still double-book. The in-memory test connection does not model separate writers, so the concurrency test uses a temporary file and separate connections.
+- This guard is SQLite-specific; PostgreSQL is not protected by it. A PostgreSQL GiST exclusion constraint using `btree_gist`, room ID, and a half-open timestamp range would enforce the invariant across write paths; it needs a migration and existing overlaps must be resolved first. A room-row lock is an alternative if every writer follows the same locking protocol.
 
 ## AI usage
 
-- OpenAI Codex was used to inspect the code, implement the interval fix, write the regression test. Codex also implemented and tested the slot suggestion endpoint and documented its assumptions.
+- OpenAI Codex was used to inspect the code, implement the interval fix, write the regression test. Codex also implemented and tested the slot suggestion endpoint and documented its assumptions. Codex also implemented the SQLite transaction guard and its concurrency tests.
