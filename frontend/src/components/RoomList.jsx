@@ -1,19 +1,8 @@
-import { useEffect, useState } from "react";
-import { getRooms } from "../api.js";
-
-export default function RoomList() {
-  const [rooms, setRooms] = useState([]);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    getRooms()
-      .then(setRooms)
-      .catch((err) => setError(err.message));
-  }, []);
-
+export default function RoomList({ rooms, loading, error }) {
   return (
     <section className="card">
       <h2>Rooms</h2>
+      {loading && <p className="muted">Loading…</p>}
       {error && <p className="error">{error}</p>}
       <ul>
         {rooms.map((room) => (
