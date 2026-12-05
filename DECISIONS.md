@@ -15,14 +15,14 @@
 ## Slot suggestion assumptions and trade-offs
 
 - The requester is always checked for conflicts, even when absent from the attendee list. Existing booking creators also count as participants, even if not listed as attendees; duplicate attendee IDs are ignored.
-- The Board Room restriction applies to the requester, not to an intern attending someone else's meeting. A restricted requester receives 403.
+- The Board Room restriction applies to the requester. An intern can attend a meeting booked by someone else. A restricted requester receives 403.
 - A long meeting's room buffer blocks the next booking, and a suggested long meeting's buffer must fit before the next booking. Buffers apply only to rooms, not participants. A meeting may end at 18:30 even when its buffer extends beyond office hours.
 - Weekends return an empty slot list; lunch and room/participant conflicts use half-open intervals. Existing naive database times are interpreted as IST, and suggestions include the IST offset.
-- Suggestions are snapshots, not reservations. The existing booking endpoint does not enforce all suggestion rules, and PostgreSQL booking writes remain vulnerable to concurrent conflicts. Room capacity is not used to filter suggestions because it is not a specified validity rule.
+- Suggestions reflect availability at search time. Booking creation still accepts requests that would fail some suggestion rules. The suggestion criteria do not specify a capacity check. Meeting extensions were left out because the API has no edit endpoint and the spec gives no extension policy.
 
 ## Concurrent bookings
 
-- SQLite booking creation begins with `BEGIN IMMEDIATE`, before reading room availability. The write lock makes other booking requests wait and recheck after the first transaction commits; overlapping requests then receive 409. Half-open intervals still permit adjacent bookings.
+- SQLite booking creation begins with `BEGIN IMMEDIATE` before reading room availability. Requests wait and recheck after the first transaction commits, then return 409 if the bookings overlap. Half-open intervals still permit adjacent bookings. We chose a database lock because separate application processes share it when they use the same SQLite file. A Python lock would protect only one process.
 - SQLite permits one writer at a time across the database, so unrelated writes also wait. If the lock cannot be acquired before SQLite's busy timeout, the API returns 503 with `Retry-After`; a timeout does not establish that the room is booked. Failed requests release their transaction when the session closes.
 - This protects writers using this transaction protocol against each other on the same SQLite database. Direct writes or other code paths that skip the check can still double-book. The in-memory test connection does not model separate writers, so the concurrency test uses a temporary file and separate connections.
 - This guard is SQLite-specific; PostgreSQL is not protected by it. A PostgreSQL GiST exclusion constraint using `btree_gist`, room ID, and a half-open timestamp range would enforce the invariant across write paths; it needs a migration and existing overlaps must be resolved first. A room-row lock is an alternative if every writer follows the same locking protocol.
